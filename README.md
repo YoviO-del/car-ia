@@ -4,6 +4,8 @@ First Read helps students decide what to edit on a LinkedIn profile. It turns th
 
 **React 19 · Tailwind CSS 4 · FastAPI · MySQL · SQLAlchemy · LangChain · OpenAI · Apify**
 
+[Open the public demo](https://first-read-three.vercel.app) or [explore the fictional sample](https://first-read-three.vercel.app/app/sample). No tester password is required.
+
 [Try the sample](#try-the-sample) · [Configure live reviews](#configure-live-reviews) · [Architecture](#architecture) · [API](#api) · [Tests](#tests)
 
 ## Try the sample
@@ -44,7 +46,7 @@ Use a fresh PowerShell window in the repository root with the Python dependencie
 | `API_KEY` | Apify token for the [LinkedIn profile scraper](https://apify.com/harvestapi/linkedin-profile-scraper). |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | OpenAI credentials and a model that supports structured output. The default model is `gpt-4o-mini`. |
 
-Create the missing table in a new database, then start the server. The first command leaves existing tables unchanged and does not perform migrations.
+Create missing tables in a new database, then start the server. The first command leaves existing tables unchanged and does not perform migrations.
 
 ```powershell
 .\.venv\Scripts\python.exe -m database
@@ -54,6 +56,19 @@ Create the missing table in a new database, then start the server. The first com
 Open [First Read](http://127.0.0.1:8000/app), sign in and submit a public LinkedIn profile URL you have permission to review. **Creating or refreshing a report can incur Apify and OpenAI charges.** The dashboard lists the newest report first. Reanalyzing updates the same report. Creating a fourth report asks you to confirm which one it will replace.
 
 For a manual launch, set the cookie policy in your environment and run `python -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log` from the activated virtual environment.
+
+## Hosting on Vercel
+
+The Vercel entrypoint is `hosting:app`. It serves the sample by default, including on preview deployments. The public demo has no account, saved-report or provider routes. Local development still uses `main:app`.
+
+For live reviews, configure the following in the production environment only.
+
+1. Use a hosted MySQL connection in `MY_SQL_URL` or a PostgreSQL connection in `DATABASE_URL`. Use TLS. Keep only the selected variable set. Initialize the hosted database with `python -m database` from a trusted environment using that connection. This creates `profile_information` and `review_usage`. No local reports are copied.
+2. Register `https://first-read-three.vercel.app/auth/callback/linkedin` for this deployment, and set `CARIA_CALLBACK_URL` to the same address. Other deployments must use their own production hostname.
+3. Add a fresh `SESSION_SECRET_KEY`, both LinkedIn credentials, `API_KEY` for Apify and `OPENAI_API_KEY` as server-only settings. The production entrypoint enforces secure cookies and a site-wide cap of 10 analysis attempts per UTC day. Refreshes and unsuccessful provider calls count against this cap.
+4. Set `FIRST_READ_LIVE=1` last. Redeploy and verify sign-in and account isolation before sharing live reviews. Remove the flag and redeploy to return to the sample. The public sample never calls the providers.
+
+Use `vercel deploy --prod` from the linked repository root. Keep `.vercel`, environment files, generated user data and local environments outside deployment uploads.
 
 ## Architecture
 
@@ -101,7 +116,7 @@ npm.cmd run build
 cd ..
 ```
 
-The [12 Python tests](tests) cover sign-in, session handling, report ownership, replacement conflicts, refreshes, deletion, provider responses and browser routes. The [4 Node tests](web/test/data.test.js) check URL normalization, missing scores, history order and API client behavior. The automated suites do not verify live provider availability or scoring accuracy.
+The [16 Python tests](tests) cover sign-in, session handling, report ownership, replacement conflicts, refreshes, deletion, provider responses, browser routes, hosting settings and the daily quota. The [4 Node tests](web/test/data.test.js) check URL normalization, missing scores, history order and API client behavior. The automated suites do not verify live provider availability or scoring accuracy.
 
 ## Data and limitations
 

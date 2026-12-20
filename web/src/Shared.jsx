@@ -16,7 +16,7 @@ export function SignIn({large=false}) {
   </a>;
 }
 
-export function Header({account, demo=false, landing=false, onHelp, onLogout, busy}) {
+export function Header({account, demo=false, landing=false, preview=false, onHelp, onLogout, busy}) {
   const initials=account?.name?.trim().split(/\s+/).slice(0,2).map(v=>v[0]).join("").toUpperCase();
   return <header className="flex items-center justify-between gap-3 border-b border-ink min-h-18 py-4 sm:min-h-22">
     <div className="flex items-center gap-6">
@@ -26,7 +26,7 @@ export function Header({account, demo=false, landing=false, onHelp, onLogout, bu
       </a>
       {demo && <span className="hidden sm:block border-l border-rule pl-6 text-xl font-semibold">Sample report</span>}
     </div>
-    {demo ? <SignIn/> : account ?
+    {demo && preview ? <a className="link" href={APP}>Home</a> : demo ? <SignIn/> : account ?
       <nav aria-label="Account" className="flex items-center gap-4 sm:gap-7 font-semibold">
         <a className="hidden sm:inline hover:underline" href={APP}>My reports</a>
         <button disabled={busy} className="hover:underline text-base sm:text-lg min-h-11" onClick={onLogout}>Sign out</button>

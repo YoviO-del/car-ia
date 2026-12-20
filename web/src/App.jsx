@@ -6,7 +6,7 @@ import Dashboard from "./Dashboard.jsx";
 import Report from "./Report.jsx";
 import {useActions} from "./actions.jsx";
 
-function Landing({message}) {
+function Landing({message, preview=false}) {
   const [help,setHelp]=useState(false);
   return <>
     <Header landing onHelp={()=>setHelp(true)}/>
@@ -18,8 +18,10 @@ function Landing({message}) {
           Give your<br/>work a better<br/><em className="text-blue"><Underline>first read.</Underline></em>
         </h1>
         <p className="mt-6 sm:mt-9 max-w-[34ch] text-xl leading-[1.26] lg:text-[1.65rem]">See what stands out on your LinkedIn profile and what to improve first.</p>
-        <div className="mt-6 sm:mt-8"><SignIn large/></div>
-        <p className="mt-2 text-base sm:text-lg text-muted">We’ll never post to your account.</p>
+        <div className="mt-6 sm:mt-8">{preview
+          ? <a href={SAMPLE} className="primary w-full min-h-15 sm:w-fit px-7 text-xl sm:text-2xl">Explore a sample report</a>
+          : <SignIn large/>}</div>
+        <p className="mt-2 text-base sm:text-lg text-muted">{preview?"Try a fictional student profile. No sign-in needed.":"We’ll never post to your account."}</p>
       </div>
       <img className="mx-auto w-full max-w-[28rem] md:max-w-none md:w-[105%] md:-ml-[5%] max-h-[78vh] object-contain" width="1254" height="1254" src="/first-read/student.webp" alt="A student’s draft says “Built an app.” A note asks, “What changed?”"/>
     </main>
@@ -28,11 +30,15 @@ function Landing({message}) {
       <a className="link" href={SAMPLE}>View sample report</a>
     </footer>
     {help && <Dialog title="How it works" close={()=>setHelp(false)}>
-      <ol className="list-decimal pl-5 space-y-3">
+      {preview ? <ol className="list-decimal pl-5 space-y-3">
+        <li>Open the sample to see a fictional student’s profile review.</li>
+        <li>Expand the priorities to see which edits would help most.</li>
+        <li>Choose a section to read the reasoning behind its score. Missing information is marked “Not evaluated”.</li>
+      </ol> : <ol className="list-decimal pl-5 space-y-3">
         <li>Sign in with LinkedIn, then paste a public profile URL you have permission to review.</li>
         <li>Apify retrieves the profile. OpenAI reviews the available text and suggests edits. Images are not scored.</li>
         <li>Open a section to read the reasoning. First Read keeps up to three reports per account.</li>
-      </ol>
+      </ol>}
       <a className="link inline-block mt-5" href={SAMPLE}>Explore the sample report</a>
     </Dialog>}
   </>;
@@ -87,8 +93,9 @@ function App() {
 
 // The sample loads from a fixture and never requests account details or reports.
 const demo=path===SAMPLE;
+const preview=document.documentElement.hasAttribute("data-preview");
 document.title=(demo?"Sample report":id?"Profile review":"LinkedIn profile review")+" | First Read";
 window.addEventListener("pageshow",event=>{if(event.persisted && !demo) location.reload();});
 createRoot(document.getElementById("root")).render(<div className="page">
-  {demo ? <><Header demo/><Report item={sample} demo/></> : <App/>}
+  {demo ? <><Header demo preview={preview}/><Report item={sample} demo/></> : preview ? <Landing preview/> : <App/>}
 </div>);

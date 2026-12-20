@@ -7,3 +7,4 @@ langchain_env/
 !.env.example
 listings.csv
 analyzed-profile.json
+.vercel/

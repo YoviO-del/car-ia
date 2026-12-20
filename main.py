@@ -9,7 +9,7 @@ from auth_dependencies import get_profile
 from SocialLogin.openAuth import router
 from Scraping.scraping import scrape
 from AIAnalysis.langchainapplication import analyzer
-from storage import check_replacement, delete_reports, find, read_reports, save_report
+from storage import check_replacement, delete_reports, find, read_reports, reserve_review, save_report
 from webapp import install
 
 secret = os.getenv("SESSION_SECRET_KEY") or os.getenv("SECRET_KEY")
@@ -44,7 +44,10 @@ def report(report_id: str, user=Depends(get_profile), db=Depends(get_db)):
     return find(read_reports(db, user["user_id"]), report_id)
 
 
-async def analyze_profile(url):
+async def analyze_profile(url, db):
+    limit = os.getenv("FIRST_READ_DAILY_LIMIT")
+    if limit is not None:
+        await run_in_threadpool(reserve_review, db, int(limit))
     try:
         return await analyzer(await scrape(url))
     except HTTPException:
@@ -62,7 +65,7 @@ async def analyze(
     if expected_replacement is not None:
         current = await run_in_threadpool(read_reports, db, user["user_id"])
         check_replacement(current, expected_replacement)
-    result = await analyze_profile(linkedinUser)
+    result = await analyze_profile(linkedinUser, db)
     return await run_in_threadpool(save_report, db, user["user_id"], linkedinUser, result,
                                    expected_replacement=expected_replacement)
 
@@ -72,7 +75,7 @@ async def update(report_id: str, user=Depends(get_profile), db=Depends(get_db)):
     uid = user["user_id"]
     previous = find(await run_in_threadpool(read_reports, db, uid), report_id)
     url = previous["profile_url"]
-    result = await analyze_profile(url)
+    result = await analyze_profile(url, db)
     return await run_in_threadpool(save_report, db, uid, url, result, report_id, previous)
 
 

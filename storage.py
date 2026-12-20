@@ -2,16 +2,39 @@ from datetime import datetime, timezone
 from uuid import uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.dialects.mysql import insert
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
-from models import Profile
+from models import Profile, ReviewUsage
+
+
+def reserve_review(db, limit):
+    """One atomic reservation per paid attempt, shared by all instances."""
+    today = datetime.now(timezone.utc).date()
+    with db.begin():
+        dialect = db.get_bind().dialect.name
+        if dialect == "mysql":
+            stmt = insert(ReviewUsage).values(day=today, attempts=0)
+            db.execute(stmt.on_duplicate_key_update(day=ReviewUsage.day))
+        else:
+            builder = pg_insert if dialect == "postgresql" else sqlite_insert
+            db.execute(builder(ReviewUsage).values(day=today, attempts=0).on_conflict_do_nothing())
+        result = db.execute(update(ReviewUsage).where(
+            ReviewUsage.day == today, ReviewUsage.attempts < limit
+        ).values(attempts=ReviewUsage.attempts + 1))
+        if result.rowcount != 1:
+            raise HTTPException(429, "The daily review limit has been reached. Try again after midnight UTC.")
 
 
 def profile_row(db, uid, create=False, lock=False):
     if create and db.get_bind().dialect.name == "mysql":
         stmt = insert(Profile).values(id=uid, report_JSON={"reports": []})
         db.execute(stmt.on_duplicate_key_update(id=Profile.id))
+    if create and db.get_bind().dialect.name == "postgresql":
+        db.execute(pg_insert(Profile).values(
+            id=uid, report_JSON={"reports": []}).on_conflict_do_nothing())
     query = select(Profile).where(Profile.id == uid)
     if lock or create:
         query = query.with_for_update()
