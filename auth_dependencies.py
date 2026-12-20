@@ -1,17 +1,8 @@
-from fastapi import Request, FastAPI, HTTPException, status
+from fastapi import HTTPException, Request
 
 
-app = FastAPI()
-
-@app.middleware("http")
-# request represents the incoming HTTP request from the client.
-async def get_profile(request: Request):
-    id = request.state.get("linkedin_id")
-    name = request.state.get("name")
-
-    if id is None:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Incorrect username or password"
-        ) 
-    return {"user_id":id,"name":name}
+def get_profile(request: Request):
+    uid = request.session.get("linkedin_id")
+    if not uid:
+        raise HTTPException(401, "Sign in with LinkedIn")
+    return {"user_id": uid, "name": request.session.get("name")}

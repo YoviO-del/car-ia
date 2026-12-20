@@ -1,0 +1,39 @@
+@import "tailwindcss" source(none);
+@source "./";
+
+@font-face {font-family: Newsreader; src: url(./newsreader.woff2) format("woff2"); font-weight: 200 800; font-display: swap}
+@font-face {font-family: Newsreader; src: url(./newsreader-italic.woff2) format("woff2"); font-weight: 200 800; font-style: italic; font-display: swap}
+@font-face {font-family: Source; src: url(./source-sans-3.woff2) format("woff2"); font-weight: 200 900; font-display: swap}
+
+@theme {
+  --color-paper: #faf9f4;
+  --color-ink: #151411;
+  --color-blue: #143ccc;
+  --color-rule: #bdbcb5;
+  --color-muted: #53534e;
+  --color-danger: #a32517;
+  --font-serif: Newsreader, Georgia, serif;
+  --font-sans: Source, Arial, sans-serif;
+}
+
+@layer base {
+  body { @apply bg-paper font-sans text-ink text-lg antialiased; }
+  button:not(:disabled), summary { @apply cursor-pointer; }
+  button:disabled { @apply opacity-60 cursor-wait; }
+  :focus-visible { @apply outline-3 outline-blue outline-offset-4; }
+  dialog { @apply m-auto max-h-[90dvh] w-[min(92%,32rem)] overflow-y-auto border border-ink bg-paper text-ink p-6 sm:p-8; }
+  dialog::backdrop { @apply bg-ink/50; }
+  body:has(dialog[open]) { @apply overflow-hidden; }
+}
+@layer components {
+  .page { @apply mx-auto flex min-h-dvh w-[90%] max-w-[1340px] flex-col sm:w-[91%]; }
+  .primary, .secondary, .danger { @apply inline-flex min-h-11 items-center justify-center border px-5 py-2.5 font-semibold leading-tight text-center; }
+  .primary { @apply bg-blue border-blue text-white hover:bg-[#0d2a9c]; }
+  .secondary { @apply border-ink hover:bg-ink hover:text-paper; }
+  .danger { @apply border-danger text-white bg-danger hover:bg-[#791b12]; }
+  .link { @apply text-blue font-semibold underline decoration-1 underline-offset-4 hover:decoration-2; }
+  .label { @apply text-blue text-sm sm:text-base font-bold tracking-[.14em] uppercase; }
+  .display { @apply font-serif font-bold tracking-[-.055em] leading-[.99]; }
+  .subhead { @apply font-serif font-semibold text-3xl tracking-[-.04em] sm:text-[2.5rem] leading-tight; }
+  .line { @apply bg-ink/10 motion-safe:animate-pulse; }
+}
