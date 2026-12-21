@@ -19,7 +19,8 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
             req = httpx.Request("POST", "https://example.org")
             post.return_value = httpx.Response(200, json=[row], request=req)
             self.assertEqual(await scrape(url), row)
-            self.assertEqual(post.await_args.kwargs["json"]["queries"], [url])
+            self.assertEqual(post.await_args_list[0].kwargs["json"]["queries"], [url])
+            self.assertEqual(post.await_args_list[1].kwargs["json"]["targetUrls"], [url])
             post.return_value = httpx.Response(200, json=[], request=req)
             with self.assertRaises(HTTPException) as error:
                 await scrape(url)
@@ -36,7 +37,7 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("private@example.org", str(call.await_args))
         self.assertEqual(result["sections"]["about"]["score"], 8)
         self.assertEqual(result["overall_score"], 80)
-        self.assertEqual(result["rubric_version"], 2)
+        self.assertEqual(result["rubric_version"], 3)
         self.assertEqual(set(result["unavailable_sections"]), set(sections) - {"about"})
         for key in result["unavailable_sections"]:
             self.assertIsNone(result["sections"][key]["score"])

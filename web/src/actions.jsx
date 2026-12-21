@@ -47,7 +47,7 @@ export function useActions(reload) {
   }
   function refresh(item) {
     setConfirm({title:"Reanalyze this profile?",action:"Reanalyze",
-      text:"A new analysis will replace "+describe(item)+" in the same space. This uses Apify and OpenAI again.",
+      text:"A new analysis will replace "+describe(item)+" in the same space. Apify and OpenAI will process public profile details, photos and up to three original posts.",
       accept:()=>run("Updating report… This can take a few minutes.","/update-report/"+encodeURIComponent(item.id),"PUT")});
   }
   const dialog=confirm && <Dialog {...confirm} close={()=>setConfirm(null)}>{confirm.text}</Dialog>;

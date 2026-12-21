@@ -29,7 +29,7 @@ function ProfileForm({items,actions}) {
       <button disabled={!!actions.busy} className="primary text-xl min-h-14" type="submit">Analyze profile</button>
     </div>
     {invalid && <p role="alert" id="invalid-url" className="mt-2 font-semibold text-danger">Use a link like https://www.linkedin.com/in/yourname.</p>}
-    <p className="mt-2 text-base sm:text-lg text-muted" id="profile-help">Only review a public profile you have permission to share. Apify and OpenAI process each analysis.</p>
+    <p className="mt-2 text-base sm:text-lg text-muted" id="profile-help">Use your profile or one you have permission to review. Apify retrieves public content. OpenAI reviews the available profile details, photos and up to three original posts.</p>
   </form>;
 }
 

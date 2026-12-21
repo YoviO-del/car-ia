@@ -1,6 +1,6 @@
 # First Read
 
-First Read helps students decide what to edit on a LinkedIn profile. It turns the available profile text into a short list of priorities, then explains the reasoning behind each section score. Students can revisit a report after editing their profile and run the review again.
+First Read helps students decide what to edit on a LinkedIn profile. It reviews available profile details, the headshot, the cover photo and up to three original posts. Each report starts with a numbered list of priorities and explains each section score. Students can revisit a report after editing their profile and run the review again.
 
 **React 19 · Tailwind CSS 4 · FastAPI · PostgreSQL · MySQL · SQLAlchemy · LangChain · OpenAI · Apify**
 
@@ -28,7 +28,9 @@ Open the [sample report](http://127.0.0.1:8000/app/sample). Read the numbered ed
 | --- | --- | --- |
 | Experience | 7/10 | The internship lists tools but leaves out the problem and who benefited. |
 | About | 8/10 | The opening could name the role the student wants. |
-| Headshot | Not evaluated | The reviewer has no image evidence. An unavailable score is different from zero. |
+| Headshot | 9/10 | The lighting is even. A little more space above the head would help the circular crop. |
+| Cover photo | 8/10 | Move lettering away from the profile picture. |
+| Posts | 7/10 | The workshop post explains a skill. The certification post needs a concrete example. |
 
 The [sample data](web/src/data.js) lives in the browser. SQLite only satisfies the server's startup configuration for this walkthrough. Stop the server with Ctrl+C and close this shell before configuring live reviews so the temporary variables do not override your settings.
 
@@ -43,8 +45,8 @@ Use a fresh PowerShell window in the repository root with the Python dependencie
 | `SESSION_HTTPS_ONLY` | Set to `false` for local HTTP only. Use `true` for HTTPS. The Windows launcher defaults to local HTTP. |
 | `LINKEDIN_CLIENT_ID`, `LINKEDIN_CLIENT_SECRET` | Credentials for [Sign In with LinkedIn using OpenID Connect](https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2). |
 | `CARIA_CALLBACK_URL` | Register `http://127.0.0.1:8000/auth/callback/linkedin` with LinkedIn for local use. Keep the same scheme, hostname and port throughout sign-in. |
-| `API_KEY` | Apify token for the [LinkedIn profile scraper](https://apify.com/harvestapi/linkedin-profile-scraper). |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | OpenAI credentials and a model that supports structured output. The default model is `gpt-4o-mini`. |
+| `API_KEY` | Apify token for the [profile scraper](https://apify.com/harvestapi/linkedin-profile-scraper) and [original posts lookup](https://apify.com/harvestapi/linkedin-profile-posts/input-schema). |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | OpenAI credentials and a model supporting [image inputs](https://developers.openai.com/api/docs/guides/images-vision) and structured output. The default is `gpt-4o-mini`. |
 
 Create missing tables in a new database, then start the server. The first command leaves existing tables unchanged and does not perform migrations.
 
@@ -73,7 +75,7 @@ Use `vercel deploy --prod` from the linked repository root. Keep `.vercel`, envi
 ## Architecture
 
 1. **Sign-in.** [Authlib and FastAPI](SocialLogin/openAuth.py) handle LinkedIn's authorization code flow. The authenticated UserInfo subject identifies the account. Production sessions use signed, encrypted, HttpOnly cookies over HTTPS with an eight-hour lifetime.
-2. **Profile retrieval.** [FastAPI](main.py) validates the URL. The [Apify client](Scraping/scraping.py) requests a single profile and rejects missing or ambiguous responses.
+2. **Profile retrieval.** [FastAPI](main.py) validates the URL. The [Apify client](Scraping/scraping.py) requests one profile. A [separate lookup](Scraping/evidence.py) requests up to three original posts, checks authorship and excludes reposts, quoted posts, comments and reactions. If the profile is unavailable, a matching original post can still supply text and an author photo.
 3. **Review.** [LangChain and Pydantic](AIAnalysis/langchainapplication.py) produce eight section entries and an ordered list of edits. Python checks the available evidence and calculates the overall score. [React](web/src/Report.jsx) numbers the priorities and lists unscored sections.
 4. **History.** [SQLAlchemy](storage.py) stores up to three reports per account. Each entry has a UUID, a UTC timestamp, the submitted URL and the report. Production uses a pseudonymous account key and an [encrypted document](privacy.py) for the name and report history.
 
@@ -81,9 +83,11 @@ Use `vercel deploy --prod` from the linked repository root. Keep `.vercel`, envi
 
 The rubric considers progress toward 500 connections, a concise About section and resume, relevant recent work, education and academic honors, professional activities, leadership and substantive posts. Students can earn full credit with a single well-described role. The rubric directs the reviewer to account for career stage and avoid deductions for opportunities a student has yet to earn.
 
-The reviewer receives text. Headshots and cover photos receive self-check guidance. Posts are scored only when their text is available. Each evaluated section receives 0 to 10 points. The overall score is the mean of evaluated scores multiplied by 10, rounded to the nearest integer. The sample scores 41 out of 50, or 82 out of 100. A genuine zero counts. An unavailable score is excluded. If no section can be evaluated, the overall score is unavailable.
+The server retrieves images from LinkedIn's media host over HTTPS, rejects redirects, validates the file size and pixel dimensions, and decodes the image in memory. The reviewer receives the images labeled by section. It can assess framing, lighting and legibility. A URL alone cannot earn a photo score. Posts are scored only when original text is available. One post is enough. The reviewer does not infer posting frequency.
 
-New reports include `rubric_version: 2` and `unavailable_sections`. Existing reports retain their previous scores until the user requests a fresh review.
+Each evaluated section receives 0 to 10 points. The overall score is the mean of evaluated scores multiplied by 10, rounded to the nearest integer. The fictional sample scores 65 out of 80, or 81 out of 100. A genuine zero counts. An unavailable section is labeled **Not evaluated** and excluded. If no section can be evaluated, the overall score is unavailable.
+
+New reports include `rubric_version: 3`, `unavailable_sections` and a count of original posts when text is available. Existing reports retain their previous scores until the user selects **Reanalyze**. This makes new provider requests and uses one of the shared daily attempts.
 
 ### What happens if two tabs save at once?
 
@@ -106,7 +110,7 @@ FastAPI serves the [web app](webapp.py) and [interactive API docs](http://127.0.
 
 Missing sessions return `401`. An unknown report or one owned by another account returns `404`. The HTML sign-in callback returns to `/app`.
 
-Both analysis and refresh reserve a place in a shared daily counter before calling providers. After 10 attempts the service returns `429` until midnight UTC. Failed provider calls count. Provider charges vary.
+Both analysis and refresh reserve a place in a shared daily counter before calling providers. After 10 attempts the service returns `429` until midnight UTC. Failed calls count. A review can incur charges for the profile lookup, the post lookup and AI processing of text and images. The limit counts review attempts, so the dollar cost varies.
 
 ## Tests
 
@@ -126,10 +130,12 @@ npm.cmd run build
 cd ..
 ```
 
-The [22 Python tests](tests) cover sign-in, encrypted sessions and report storage, ownership, replacement conflicts, refreshes, deletion, the student rubric, score calculations, browser routes, hosting and the daily quota. The [7 Node tests](web/test/data.test.js) check URL normalization, score coverage, history order and request formatting. The suites use simulated providers and cannot measure the quality of live advice.
+The [Python tests](tests) cover sign-in, encrypted storage, account isolation, report history, the rubric, image validation, authorship checks, missing evidence, hosting and the daily quota. The [Node tests](web/test/data.test.js) check URL normalization, score coverage, history order and request formatting. The automated suites use simulated providers.
 
 ## Data and limitations
 
-LinkedIn sign-in identifies the reviewer. It does not establish ownership of the submitted profile. Submit only profiles you have permission to process. The app sends profile URLs in HTTPS request bodies to keep them out of routine access URLs. Apify receives the URL and OpenAI receives selected profile fields. The application decrypts stored reports when the owner reads them. Daily quota counts and operational metadata are separate from the encrypted document. Scores are writing feedback and do not predict hiring outcomes.
+[LinkedIn sign-in](https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2) identifies the reviewer and keeps reports associated with their account. The public profile lookup is separate. Signing in does not unlock private posts or establish ownership of a submitted URL. Use your own profile or get permission from the person you are helping.
+
+Apify receives the submitted URL over HTTPS. OpenAI receives selected profile fields, available profile images and up to three original post texts. First Read saves the encrypted report and profile URL in production. It does not save source images or whole scraper responses in its database. Feedback may refer to details from the profile. Daily quota counts and operational metadata are separate from the encrypted document. Scores assess presentation and do not predict hiring outcomes.
 
 Keep the local launcher on loopback. The production database starts independently of your local database. Existing local MySQL records and local development cookies do not automatically receive production encryption.

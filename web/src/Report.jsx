@@ -29,7 +29,8 @@ function Coverage({report}) {
   const {count,missing}=scoreCoverage(report.sections);
   return <section aria-label="Scoring details" className="border-y border-ink py-4 flex flex-wrap justify-between gap-x-8 gap-y-1 text-base sm:text-lg">
     <p><strong>{count} of {topics.length} sections scored.</strong>{" "}
-      {report.rubric_version===2 && (count ? "Only scored sections count toward your average." : "There was too little evidence for an overall score.")}
+      {report.rubric_version>=2 && (count ? "Only scored sections count toward your average." : "There was too little evidence for an overall score.")}
+      {report.post_count>0 && ` This review includes ${report.post_count} original ${report.post_count===1?"post":"posts"}.`}
     </p>
     {missing.length>0 && <p><span className="font-semibold">Not evaluated</span> <span className="text-muted">{missing.join(", ")}</span></p>}
   </section>;
@@ -116,7 +117,9 @@ export default function Report({item,demo=false,actions}) {
     <Coverage report={report}/>
     <SectionReader sections={report.sections||{}} demo={demo}/>
     {!demo && <div className="mt-9 flex items-center justify-between gap-3 flex-wrap border-t border-ink pt-5">
-      <span className="text-muted text-base">Scores reflect the text available at review time.</span>
+      <span className="text-muted text-base">{report.rubric_version>=3 ?
+        "Scores reflect the content available at review time." :
+        "This report predates photo and post retrieval. Reanalyze to check for new content."}</span>
       <button disabled={!!actions.busy} className="underline text-danger font-semibold py-2" onClick={()=>actions.remove(item)}>Delete report</button>
     </div>}
   </main>;

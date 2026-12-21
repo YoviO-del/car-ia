@@ -2,12 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {normalizeProfile, scoreText, scoreCoverage, sample, topics, newest, request} from "../src/data.js";
 
-test("sample average excludes missing sections and matches the report",()=>{
+test("the fictional report demonstrates all eight sections and rounds the average",()=>{
   const {sections,overall_score,unavailable_sections}=sample.report;
   const valid=Object.values(sections).filter(s=>Number.isFinite(s.score));
   assert.equal(overall_score,Math.round(10*valid.reduce((n,s)=>n+s.score,0)/valid.length));
-  assert.deepEqual(unavailable_sections,["headshot","cover_photo","posts"]);
-  assert.deepEqual(scoreCoverage(sections),{count:5,missing:["Headshot","Cover photo","Posts"]});
+  assert.deepEqual(unavailable_sections,[]);
+  assert.deepEqual(scoreCoverage(sections),{count:8,missing:[]});
+  assert.equal(sample.report.post_count,2);
   assert.ok(sample.report.priority_improvements.every(t=>!/^\d+[.)]/.test(t)));
 });
 

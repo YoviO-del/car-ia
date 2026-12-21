@@ -76,9 +76,10 @@ export function scoreCoverage(sections) {
 export const sample = {
   created_at:"2026-12-18", name:"Alex Morgan",
   report:{
-    overall_score:82,
-    rubric_version:2,
-    unavailable_sections:["headshot","cover_photo","posts"],
+    overall_score:81,
+    rubric_version:3,
+    post_count:2,
+    unavailable_sections:[],
     priority_improvements:[
       "Lead your internship entry with how your app helped students register for workshops.",
       "Open your About section with your software engineering goal and one verified project result.",
@@ -90,9 +91,9 @@ export const sample = {
       education:{score:9,reasoning:"Your university, degree and graduation date are clear. Include your current GPA if verified. If you earned Dean’s List recognition, add it to Honors & Awards."},
       connections:{score:8,reasoning:"You have 410 connections. Build toward 500 by reconnecting with classmates and workshop mentors who know your work."},
       extracurriculars:{score:9,reasoning:"Your coding club entry explains how you mentored new members. Linking the workshop materials would give recruiters a concrete example of your leadership."},
-      headshot:{score:null,reasoning:"This review cannot see your headshot. Choose a shoulders-up portrait in professional clothing with neat grooming. Avoid group, fraternity and social-event photos."},
-      cover_photo:{score:null,reasoning:"This review cannot see your cover photo. Consider a clear stock image of your campus or home city."},
-      posts:{score:null,reasoning:"No post text was available. Consider sharing what you built or learned and how it relates to your career goals."}
+      headshot:{score:9,reasoning:"The shoulders-up crop and even lighting keep your face clear at thumbnail size. Leave a little more space above your head so the circular crop has room."},
+      cover_photo:{score:8,reasoning:"The wide campus photo connects your profile to your university. The lettering in the lower left sits behind the profile picture. Move it to the right or use the photo alone."},
+      posts:{score:7,reasoning:"Your workshop post explains how you taught debugging. Your certification post only names the credential. Add a short example of a technique you learned and used in the registration app."}
     }
   }
 };

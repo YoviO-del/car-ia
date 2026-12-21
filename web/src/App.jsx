@@ -35,8 +35,8 @@ function Landing({message, preview=false}) {
         <li>Read the numbered edits in order of priority. Start with the first one.</li>
         <li>Choose a section to read the reasoning behind its score. Missing information is marked “Not evaluated”.</li>
       </ol> : <ol className="list-decimal pl-5 space-y-3">
-        <li>Sign in with LinkedIn, then paste a public profile URL you have permission to review.</li>
-        <li>Apify retrieves the profile. OpenAI reviews the available text and suggests edits. Images are not scored.</li>
+        <li>Sign in to save your reports. Paste your LinkedIn profile link or one you have permission to review.</li>
+        <li>Apify retrieves public profile details and up to three original posts. OpenAI reviews the available text, headshot and cover photo. Signing in does not unlock private content.</li>
         <li>Start with the numbered edits, then open each section for details. Only scored sections count toward the overall score.</li>
       </ol>}
       <a className="link inline-block mt-5" href={SAMPLE}>Explore the sample report</a>
