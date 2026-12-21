@@ -1,18 +1,22 @@
-from sqlalchemy import CHAR, Date, Integer, JSON, VARCHAR
+from sqlalchemy import CHAR, Date, Integer, VARCHAR
 from sqlalchemy.orm import mapped_column
 from database import Base
+from privacy import PrivateProfile
 
 
 class Profile(Base):
     __tablename__ = "profile_information"
 
-    id = mapped_column(CHAR(36), primary_key=True, autoincrement=False)
+    # LinkedIn subjects can be shorter than 36 characters. PostgreSQL pads
+    # CHAR readings with spaces, which breaks the exact owner check in storage.
+    id = mapped_column(CHAR(36).with_variant(VARCHAR(36), "postgresql"),
+                       primary_key=True, autoincrement=False)
 
     profile_name = mapped_column(VARCHAR(255), nullable=True)
 
 
     report_JSON = mapped_column(
-        JSON,
+        PrivateProfile,
         nullable=False,
         default=lambda: {"reports": []},
     )

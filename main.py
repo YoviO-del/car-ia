@@ -2,9 +2,10 @@ import os
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from starlette.concurrency import run_in_threadpool
-from starlette.middleware.sessions import SessionMiddleware
+from pydantic import BaseModel, Field
 
 from database import get_db
+from privacy import PrivateSessions
 from auth_dependencies import get_profile
 from SocialLogin.openAuth import router
 from Scraping.scraping import scrape
@@ -22,7 +23,7 @@ app = FastAPI(
 )
 # Keep signed sessions outside the browser response handler so OAuth sets the cookie on redirect.
 install(app)
-app.add_middleware(SessionMiddleware, secret_key=secret, session_cookie="caria",
+app.add_middleware(PrivateSessions, secret_key=secret, session_cookie="caria",
                    max_age=28800, same_site="lax",
                    https_only=os.getenv("SESSION_HTTPS_ONLY", "true").lower() != "false")
 app.include_router(router)
@@ -56,12 +57,24 @@ async def analyze_profile(url, db):
         raise HTTPException(502, "Profile analysis failed. No report saved.") from None
 
 
+PROFILE_PATTERN = r"^https://(www\.)?linkedin\.com/in/[A-Za-z0-9_%.-]+/?$"
+
+
+class ProfileSubmission(BaseModel):
+    linkedinUser: str = Field(max_length=250, pattern=PROFILE_PATTERN)
+
+
 @app.post("/analyze", status_code=201)
 async def analyze(
-    linkedinUser: str = Query(max_length=250, pattern=r"^https://(www\.)?linkedin\.com/in/[A-Za-z0-9_%.-]+/?$"),
+    submission: ProfileSubmission | None = None,
+    linkedinUser: str | None = Query(default=None, max_length=250, pattern=PROFILE_PATTERN, deprecated=True),
     user=Depends(get_profile), db=Depends(get_db),
     expected_replacement: str | None = Header(default=None, max_length=36),
 ):
+    if submission is not None:
+        linkedinUser = submission.linkedinUser
+    elif not linkedinUser or os.getenv("VERCEL_ENV") == "production":
+        raise HTTPException(422, "Submit the LinkedIn URL in the JSON request body.")
     if expected_replacement is not None:
         current = await run_in_threadpool(read_reports, db, user["user_id"])
         check_replacement(current, expected_replacement)

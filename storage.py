@@ -8,6 +8,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from models import Profile, ReviewUsage
+from privacy import account_key
 
 
 def reserve_review(db, limit):
@@ -29,6 +30,7 @@ def reserve_review(db, limit):
 
 
 def profile_row(db, uid, create=False, lock=False):
+    uid = account_key(uid)
     if create and db.get_bind().dialect.name == "mysql":
         stmt = insert(Profile).values(id=uid, report_JSON={"reports": []})
         db.execute(stmt.on_duplicate_key_update(id=Profile.id))

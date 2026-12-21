@@ -33,13 +33,14 @@ class HostingTests(unittest.TestCase):
             self.assertEqual(client.get("/auth/login/linkedin").url.path, "/app/sample")
 
     def test_live_configuration(self):
-        env = {k: "placeholder" for k in ["SESSION_SECRET_KEY", "LINKEDIN_CLIENT_ID",
+        env = {k: "placeholder" for k in ["SESSION_SECRET_KEY", "SESSION_ENCRYPTION_KEY",
+               "PROFILE_INDEX_KEY", "PROFILE_DATA_KEY", "LINKEDIN_CLIENT_ID",
                "LINKEDIN_CLIENT_SECRET", "API_KEY", "OPENAI_API_KEY"]}
         env.update(CARIA_CALLBACK_URL="https://example.org/auth/callback/linkedin",
                    DATABASE_URL="postgresql://example.org/test")
         check_live_settings(env)
         self.assertEqual(database_url(env["DATABASE_URL"]).drivername, "postgresql+psycopg")
-        for bad in [{"API_KEY": ""}, {"MY_SQL_URL": "mysql+pymysql://localhost/test"},
+        for bad in [{"API_KEY": ""}, {"PROFILE_DATA_KEY": ""}, {"MY_SQL_URL": "mysql+pymysql://localhost/test"},
                     {"CARIA_CALLBACK_URL": "http://example.org/auth/callback/linkedin"}]:
             with self.assertRaises(RuntimeError):
                 check_live_settings({**env, **bad})

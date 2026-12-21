@@ -1,5 +1,5 @@
 import {useState,useRef} from "react";
-import {APP,topics,scoreText,dateLabel,profileLabel} from "./data.js";
+import {APP,topics,scoreText,dateLabel,profileLabel,scoreCoverage} from "./data.js";
 import {Underline} from "./Shared.jsx";
 
 function Score({value}) {
@@ -16,20 +16,22 @@ function Score({value}) {
 }
 
 function Priorities({list}) {
-  const [open,setOpen]=useState(false);
-  return <section aria-label="Priorities" className="border-y border-ink py-4">
-    <div className="grid grid-cols-[1fr_auto] lg:grid-cols-[auto_1fr_auto] gap-x-6 gap-y-2 items-baseline">
-      <h2 className="label">First priority</h2>
-      <p className="max-lg:row-start-2 max-lg:col-span-2 text-[clamp(1.25rem,2vw,1.7rem)] font-bold leading-tight [overflow-wrap:anywhere]">
-        {list[0]||"No priority edits suggested. Explore your section scores below."}
-      </p>
-      {list.length>1 && <button className="link text-lg sm:text-xl min-h-10" onClick={()=>setOpen(!open)} aria-expanded={open} aria-controls="priorities">
-        {open?"Show less":"All "+list.length+" priorities"}
-      </button>}
-    </div>
-    <ol hidden={!open} id="priorities" start="2" className="mt-4 border-t border-rule pt-2 list-decimal pl-8 marker:text-blue marker:font-semibold">
-      {list.slice(1).map((text,i)=><li className="text-xl sm:text-2xl py-2 pl-2 [overflow-wrap:anywhere]" key={i}>{text}</li>)}
+  if (!list.length) return null;
+  return <section aria-labelledby="priorities" className="border-t border-ink py-5 grid items-baseline gap-x-8 gap-y-3 lg:grid-cols-[auto_1fr]">
+    <h2 id="priorities" className="label">Priority edits</h2>
+    <ol className="list-decimal pl-6 sm:pl-8 marker:text-blue marker:font-bold space-y-3 text-lg sm:text-xl lg:text-2xl leading-snug">
+      {list.map((text,i)=><li className="pl-1 sm:pl-2 first:font-bold [overflow-wrap:anywhere]" key={i}>{text}</li>)}
     </ol>
+  </section>;
+}
+
+function Coverage({report}) {
+  const {count,missing}=scoreCoverage(report.sections);
+  return <section aria-label="Scoring details" className="border-y border-ink py-4 flex flex-wrap justify-between gap-x-8 gap-y-1 text-base sm:text-lg">
+    <p><strong>{count} of {topics.length} sections scored.</strong>{" "}
+      {report.rubric_version===2 && (count ? "Only scored sections count toward your average." : "There was too little evidence for an overall score.")}
+    </p>
+    {missing.length>0 && <p><span className="font-semibold">Not evaluated</span> <span className="text-muted">{missing.join(", ")}</span></p>}
   </section>;
 }
 
@@ -111,6 +113,7 @@ export default function Report({item,demo=false,actions}) {
       <Score value={report.overall_score}/>
     </section>
     <Priorities list={report.priority_improvements||[]}/>
+    <Coverage report={report}/>
     <SectionReader sections={report.sections||{}} demo={demo}/>
     {!demo && <div className="mt-9 flex items-center justify-between gap-3 flex-wrap border-t border-ink pt-5">
       <span className="text-muted text-base">Scores reflect the text available at review time.</span>

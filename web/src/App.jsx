@@ -32,12 +32,12 @@ function Landing({message, preview=false}) {
     {help && <Dialog title="How it works" close={()=>setHelp(false)}>
       {preview ? <ol className="list-decimal pl-5 space-y-3">
         <li>Open the sample to see a fictional student’s profile review.</li>
-        <li>Expand the priorities to see which edits would help most.</li>
+        <li>Read the numbered edits in order of priority. Start with the first one.</li>
         <li>Choose a section to read the reasoning behind its score. Missing information is marked “Not evaluated”.</li>
       </ol> : <ol className="list-decimal pl-5 space-y-3">
         <li>Sign in with LinkedIn, then paste a public profile URL you have permission to review.</li>
         <li>Apify retrieves the profile. OpenAI reviews the available text and suggests edits. Images are not scored.</li>
-        <li>Open a section to read the reasoning. First Read keeps up to three reports per account.</li>
+        <li>Start with the numbered edits, then open each section for details. Only scored sections count toward the overall score.</li>
       </ol>}
       <a className="link inline-block mt-5" href={SAMPLE}>Explore the sample report</a>
     </Dialog>}

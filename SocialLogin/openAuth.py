@@ -87,9 +87,9 @@ def ready(request: Request):
         raise HTTPException(401, "Session cookie missing. Open /auth/start in a browser that allows cookies.")
     return HTMLResponse(
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
-        '<title>Sign in to Car-IA</title>'
+        '<title>Sign in to First Read</title>'
         '<main style="font:18px system-ui;max-width:440px;margin:12vh auto;padding:24px">'
-        '<h1>Sign in to Car-IA</h1><p>Keep this tab open through LinkedIn sign-in.</p>'
+        '<h1>Sign in to First Read</h1><p>Keep this tab open through LinkedIn sign-in.</p>'
         '<a style="display:inline-block;background:#075ca8;color:white;padding:12px 18px;'
         'border-radius:8px;text-decoration:none" href="/auth/login/linkedin">Continue with LinkedIn</a></main>',
         headers={"Cache-Control": "no-store"},
@@ -110,6 +110,10 @@ async def login(request: Request):
 def save_login(db, uid, name):
     with db.begin():
         row = profile_row(db, uid, create=True)
+        if os.getenv("PROFILE_DATA_KEY"):
+            if name:
+                row.report_JSON = {**row.report_JSON, "name": name}
+            return row.report_JSON.get("name")
         if name:
             row.profile_name = name
         return row.profile_name

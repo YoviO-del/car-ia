@@ -29,7 +29,8 @@ def sample_site():
 
 
 def check_live_settings(settings):
-    required = ("SESSION_SECRET_KEY", "LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET",
+    required = ("SESSION_SECRET_KEY", "SESSION_ENCRYPTION_KEY", "PROFILE_DATA_KEY",
+                "PROFILE_INDEX_KEY", "LINKEDIN_CLIENT_ID", "LINKEDIN_CLIENT_SECRET",
                 "API_KEY", "OPENAI_API_KEY", "CARIA_CALLBACK_URL")
     if any(not settings.get(key) for key in required):
         raise RuntimeError("Missing production credentials")

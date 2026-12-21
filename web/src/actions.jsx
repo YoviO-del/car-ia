@@ -8,14 +8,14 @@ export function useActions(reload) {
   const [busy,setBusy]=useState("");
   const [error,setError]=useState(null);
   const pending=useRef(false);
-  async function run(label,path,method,headers) {
+  async function run(label,path,method,headers,body) {
     if(pending.current) return;
     pending.current=true;
     setConfirm(null);
     setBusy(label);
     setError(null);
     try {
-      const result=await request(path,{method,headers});
+      const result=await request(path,{method,headers,body});
       if(method==="DELETE") {
         if(location.pathname===APP) {
           pending.current=false;
@@ -34,7 +34,7 @@ export function useActions(reload) {
   const describe=item=>profileLabel(item.profile_url)+" from "+dateLabel(item.created_at,true);
   function analyze(url,items) {
     const oldest=items.length>=3 ? items.at(-1) : null;
-    const start=()=>run("Analyzing profile… This can take a few minutes.", "/analyze?"+new URLSearchParams({linkedinUser:url}),"POST",{"Expected-Replacement":oldest?.id??"none"});
+    const start=()=>run("Analyzing profile… This can take a few minutes.", "/analyze","POST",{"Expected-Replacement":oldest?.id??"none"},{linkedinUser:url});
     if (!oldest) return start();
     setConfirm({title:"Replace the oldest report?",action:"Replace and analyze",
       text:"All three spaces are full. When the new review succeeds it will replace "+describe(oldest)+". This cannot be undone.",accept:start});
