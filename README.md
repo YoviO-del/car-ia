@@ -55,7 +55,11 @@ Create missing tables in a new database, then start the server. The first comman
 .\Start-First-Read.cmd
 ```
 
-Open [First Read](http://127.0.0.1:8000/app), sign in and submit a public LinkedIn profile URL you have permission to review. **Creating or refreshing a report can incur Apify and OpenAI charges.** The dashboard lists the newest report first. Reanalyzing updates the same report. Creating a fourth report asks you to confirm which one it will replace.
+Open [First Read](http://127.0.0.1:8000/app) and sign in. Choose **Review my profile**, select a previously reviewed link or enter yours, then choose **Save and review**. After a successful review the button uses your saved link across sessions. The app never assumes that a previously reviewed profile belongs to you. Choose **Change link** to replace or remove the shortcut. **Review another profile** keeps it unchanged.
+
+The sample is fictional. Its header checks the current session and offers **My reports** and **Sign out** for a signed-in viewer. Guests can sign in with LinkedIn. The sample never loads report history or starts an analysis. Preview deployments skip session checks and link back home.
+
+**Creating or refreshing a report can incur Apify and OpenAI charges.** The dashboard lists the newest report first. Reanalyzing updates the same report. Creating a fourth report asks you to confirm which one it will replace.
 
 For a manual launch, set the cookie policy in your environment and run `python -m uvicorn main:app --host 127.0.0.1 --port 8000 --no-access-log` from the activated virtual environment.
 
@@ -100,12 +104,14 @@ FastAPI serves the [web app](webapp.py) and [interactive API docs](http://127.0.
 | Method | Path | Behavior |
 | --- | --- | --- |
 | GET | `/` | Return the signed-in account for JSON clients. HTML requests redirect to `/app`. |
-| POST | `/analyze` | Send `{"linkedinUser":"https://www.linkedin.com/in/example"}` in the JSON body. Returns a new report with status 201. |
+| GET | `/dashboard` | Return the account, its reports and the optional saved profile URL. |
+| POST | `/analyze` | Send `{"linkedinUser":"https://www.linkedin.com/in/example"}` in the JSON body. Optional `save_as_mine: true` sets the shortcut in the same transaction as a successful report. Returns 201. |
+| DELETE | `/profile-link` | Remove the current account’s shortcut without deleting reports. Returns 204. |
 | GET | `/reports` | List the account's reports, oldest first. |
 | GET | `/report/{report_id}` | Retrieve one saved report. |
 | PUT | `/update-report/{report_id}` | Review the saved URL again and keep the report ID. |
 | DELETE | `/report/{report_id}` | Delete one report and return 204. |
-| DELETE | `/reports` | Delete all reports for this account and return 204. |
+| DELETE | `/reports` | Delete the account's report history and return 204. The separate profile shortcut remains until removed. |
 | POST | `/auth/logout` | Clear the session. |
 
 Missing sessions return `401`. An unknown report or one owned by another account returns `404`. The HTML sign-in callback returns to `/app`.

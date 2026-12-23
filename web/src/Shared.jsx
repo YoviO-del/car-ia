@@ -16,9 +16,9 @@ export function SignIn({large=false}) {
   </a>;
 }
 
-export function Header({account, demo=false, landing=false, preview=false, onHelp, onLogout, busy}) {
+export function Header({account, demo=false, landing=false, signedOut=false, onHelp, onLogout, busy}) {
   const initials=account?.name?.trim().split(/\s+/).slice(0,2).map(v=>v[0]).join("").toUpperCase();
-  return <header className="flex items-center justify-between gap-3 border-b border-ink min-h-18 py-4 sm:min-h-22">
+  return <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-ink min-h-18 py-4 sm:min-h-22">
     <div className="flex items-center gap-6">
       <a href={APP} className="flex items-center gap-2 sm:gap-3">
         <img alt="" className="w-9 sm:w-13" src="/first-read/book.svg"/>
@@ -26,12 +26,12 @@ export function Header({account, demo=false, landing=false, preview=false, onHel
       </a>
       {demo && <span className="hidden sm:block border-l border-rule pl-6 text-xl font-semibold">Sample report</span>}
     </div>
-    {demo && preview ? <a className="link" href={APP}>Home</a> : demo ? <SignIn/> : account ?
-      <nav aria-label="Account" className="flex items-center gap-4 sm:gap-7 font-semibold">
-        <a className="hidden sm:inline hover:underline" href={APP}>My reports</a>
+    {account ?
+      <nav aria-label="Account" className="flex items-center gap-3 sm:gap-6 text-base sm:text-lg font-semibold">
+        {demo ? <a className="link py-2" href={APP}>My reports</a> : <a className="hidden sm:inline hover:underline" href={APP}>My reports</a>}
         <button disabled={busy} className="hover:underline text-base sm:text-lg min-h-11" onClick={onLogout}>Sign out</button>
-        <span className="hidden border border-ink size-10 sm:grid place-items-center rounded-full" aria-label={account.name || "Account"}>{initials||"Me"}</span>
-      </nav> : landing ?
+        <span className="hidden border border-ink size-10 md:grid place-items-center rounded-full" aria-label={account.name || "Account"}>{initials||"Me"}</span>
+      </nav> : demo ? (signedOut ? <SignIn/> : <a className="link" href={APP}>Home</a>) : landing ?
       <nav className="flex items-center gap-7 text-base sm:text-xl font-medium">
         <button type="button" className="hidden sm:inline hover:underline min-h-11" onClick={onHelp}>How it works</button>
         <a href={SAMPLE} className="hover:underline underline-offset-4 py-2">Sample report</a>

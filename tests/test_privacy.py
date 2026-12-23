@@ -74,3 +74,67 @@ class PrivacyTests(unittest.TestCase):
         os.environ["SESSION_ENCRYPTION_KEY"]=Fernet.generate_key().decode()
         app.middleware_stack=None
         self.assertEqual(self.client.get("/").status_code,401)
+
+    @patch("main.analyze_profile", new_callable=AsyncMock, return_value={"overall_score":82})
+    def test_personal_shortcut_is_explicit_encrypted_and_account_scoped(self, review):
+        mine = "https://www.linkedin.com/in/owner"
+        other = "https://www.linkedin.com/in/classmate"
+        self.assertEqual(self.client.get("/dashboard").status_code, 401)
+        self.assertEqual(self.client.delete("/profile-link").status_code, 401)
+        self.login("first")
+        def submit(url, remember=False):
+            return self.client.post("/analyze", json={"linkedinUser":url, "save_as_mine":remember})
+        def dashboard():
+            return self.client.get("/dashboard").json()
+        self.assertEqual(submit(other).status_code, 201)
+        self.assertIsNone(dashboard()["my_profile_url"])
+        self.assertEqual(submit(mine, True).status_code, 201)
+        self.assertEqual(submit(other).status_code, 201)
+        self.assertEqual(dashboard()["my_profile_url"], mine)
+        self.assertEqual(len(dashboard()["reports"]), 3)
+        self.client.post("/auth/logout")
+        self.login("second")
+        self.assertIsNone(dashboard()["my_profile_url"])
+        self.assertEqual(dashboard()["reports"], [])
+        self.client.delete("/profile-link")
+        self.login("first")
+        self.assertEqual(dashboard()["my_profile_url"], mine)
+        self.client.delete("/reports")
+        self.assertEqual(dashboard()["my_profile_url"], mine)
+        with self.db.connect() as conn:
+            self.assertNotIn(mine, str(conn.execute(text("SELECT * FROM profile_information")).all()))
+        self.assertEqual(self.client.delete("/profile-link").status_code, 204)
+        self.assertIsNone(dashboard()["my_profile_url"])
+        self.assertEqual(review.await_count, 3)
+
+    @patch("main.analyze_profile", new_callable=AsyncMock, return_value={"overall_score":80})
+    def test_link_change_requires_success_and_preserves_reports(self, review):
+        self.login("first")
+        data={"linkedinUser":"https://www.linkedin.com/in/first","save_as_mine":True}
+        saved=self.client.post("/analyze",json=data)
+        self.assertEqual(saved.status_code,201)
+        data["linkedinUser"]="https://www.linkedin.com/in/changed"
+        self.assertEqual(self.client.post("/analyze",json=data,headers={"Expected-Replacement":"bad"}).status_code,409)
+        review.assert_awaited_once()
+        review.side_effect=ValueError("provider error")
+        with self.assertRaises(ValueError):
+            self.client.post("/analyze",json=data)
+        self.assertEqual(self.client.get("/dashboard").json()["my_profile_url"],saved.json()["profile_url"])
+        review.side_effect=None
+        self.assertEqual(self.client.post("/analyze",json=data).status_code,201)
+        self.assertEqual(self.client.get("/dashboard").json()["my_profile_url"],data["linkedinUser"])
+        self.assertEqual(self.client.delete("/profile-link",headers={"sec-fetch-site":"cross-site"}).status_code,403)
+        self.assertEqual(self.client.delete("/profile-link").status_code,204)
+        self.assertEqual(len(self.client.get("/reports").json()),2)
+
+    @patch("main.analyze_profile",new_callable=AsyncMock)
+    def test_sample_requires_only_a_session_check(self, review):
+        self.login("student")
+        with patch("main.read_dashboard",side_effect=AssertionError("private data requested")), \
+             patch("main.read_reports",side_effect=AssertionError("history requested")):
+            self.assertEqual(self.client.get("/app/sample").status_code,200)
+            self.assertEqual(self.client.get("/").json()["user_id"],"student")
+            self.client.post("/auth/logout")
+            self.assertEqual(self.client.get("/app/sample").status_code,200)
+            self.assertEqual(self.client.get("/").status_code,401)
+        review.assert_not_awaited()

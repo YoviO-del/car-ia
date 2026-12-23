@@ -57,10 +57,22 @@ def find(items, rid):
     raise HTTPException(404, "Report not found")
 
 
-def read_reports(db, uid):
+def read_dashboard(db, uid):
     with db.begin():
         row = profile_row(db, uid)
-        return row.report_JSON["reports"] if row else []
+        data = row.report_JSON if row else {}
+        return {"reports": data.get("reports", []), "my_profile_url": data.get("my_profile_url")}
+
+
+def read_reports(db, uid):
+    return read_dashboard(db, uid)["reports"]
+
+
+def forget_link(db, uid):
+    with db.begin():
+        row = profile_row(db, uid, lock=True)
+        if row:
+            row.report_JSON = {k: v for k, v in row.report_JSON.items() if k != "my_profile_url"}
 
 
 def check_replacement(items, expected):
@@ -69,7 +81,8 @@ def check_replacement(items, expected):
         raise HTTPException(409, "Saved reports changed. Review your list and try again.")
 
 
-def save_report(db, uid, url, report, rid=None, previous=None, expected_replacement=None):
+def save_report(db, uid, url, report, rid=None, previous=None, expected_replacement=None,
+                *, save_as_mine=False):
     with db.begin():
         row = profile_row(db, uid, create=rid is None, lock=True)
         items = list(row.report_JSON["reports"]) if row else []
@@ -83,7 +96,11 @@ def save_report(db, uid, url, report, rid=None, previous=None, expected_replacem
                 "profile_url": url, "report": report}
         items.append(item)
         items.sort(key=lambda x: datetime.fromisoformat(x["created_at"]).timestamp())
-        row.report_JSON = {**row.report_JSON, "reports": items[-3:]}
+        data = {**row.report_JSON, "reports": items[-3:]}
+        # Only a successful, explicitly personal submission sets the shortcut.
+        if save_as_mine:
+            data["my_profile_url"] = url
+        row.report_JSON = data
         return item
 
 

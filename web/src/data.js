@@ -44,6 +44,22 @@ export function profileLabel(value) {
   return url ? decodeURIComponent(url.split("/").pop()) : "LinkedIn profile";
 }
 export const newest = rows => [...rows].sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at));
+
+export function previousProfiles(items) {
+  return [...new Set(items.map(item=>normalizeProfile(item.profile_url || "")).filter(Boolean))];
+}
+
+export async function loadView({demo,id,signal}) {
+  // A sample only needs the login state. Never load report history for it.
+  if (demo) return {account:await request("/",{signal})};
+  if (!id) {
+    const data=await request("/dashboard",{signal});
+    return {account:data.account,items:newest(data.reports),myUrl:normalizeProfile(data.my_profile_url || "")};
+  }
+  const account=await request("/",{signal});
+  if (!/^[a-f\d-]{36}$/i.test(id)) throw new Error("Invalid report link.");
+  return {account,item:await request("/report/"+id,{signal})};
+}
 export function dateLabel(value, withTime=false) {
   const d = new Date(value);
   if (isNaN(d.getTime())) return "Date unavailable";

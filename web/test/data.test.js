@@ -1,6 +1,37 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {normalizeProfile, scoreText, scoreCoverage, sample, topics, newest, request} from "../src/data.js";
+import {normalizeProfile, scoreText, scoreCoverage, sample, topics, newest, request, loadView, previousProfiles} from "../src/data.js";
+
+test("the sample checks the session only and distinguishes sign-out from a server error", async t=>{
+  const account={name:"Alex",user_id:"member"};
+  let status=200;
+  const f=t.mock.method(globalThis,"fetch",async (url,options)=>{
+    assert.equal(url,"/");
+    assert.equal(options.credentials,"include");
+    assert.equal(options.cache,"no-store");
+    return Response.json(status===200 ? account : {},{status});
+  });
+  assert.deepEqual(await loadView({demo:true}),{account});
+  for(status of [401,503]) await assert.rejects(loadView({demo:true}),{status});
+  assert.equal(f.mock.callCount(),3);
+});
+
+test("only a separately chosen profile becomes the one-click shortcut", async t=>{
+  const mine="https://www.linkedin.com/in/mine";
+  const other="https://www.linkedin.com/in/other";
+  const data={reports:[{profile_url:other},{profile_url:other+"/?trk=ref"},{profile_url:"https://invalid.example/"}]};
+  t.mock.method(globalThis,"fetch",async url=>{
+    assert.equal(url,"/dashboard");
+    return Response.json(data);
+  });
+  const first=await loadView({});
+  assert.deepEqual(previousProfiles(first.items),[other]);
+  assert.equal(first.myUrl,"");
+  data.my_profile_url=mine;
+  assert.equal((await loadView({})).myUrl,mine);
+  data.my_profile_url="https://invalid.example/";
+  assert.equal((await loadView({})).myUrl,"");
+});
 
 test("the fictional report demonstrates all eight sections and rounds the average",()=>{
   const {sections,overall_score,unavailable_sections}=sample.report;

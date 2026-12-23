@@ -10,7 +10,8 @@ from auth_dependencies import get_profile
 from SocialLogin.openAuth import router
 from Scraping.scraping import scrape
 from AIAnalysis.langchainapplication import analyzer
-from storage import check_replacement, delete_reports, find, read_reports, reserve_review, save_report
+from storage import (check_replacement, delete_reports, find, forget_link,
+                     read_dashboard, read_reports, reserve_review, save_report)
 from webapp import install
 
 secret = os.getenv("SESSION_SECRET_KEY") or os.getenv("SECRET_KEY")
@@ -32,6 +33,16 @@ app.include_router(router)
 @app.get("/")
 def me(user=Depends(get_profile)):
     return user
+
+
+@app.get("/dashboard")
+def dashboard(user=Depends(get_profile), db=Depends(get_db)):
+    return {"account": user, **read_dashboard(db, user["user_id"])}
+
+
+@app.delete("/profile-link", status_code=204)
+def forget_profile_link(user=Depends(get_profile), db=Depends(get_db)):
+    forget_link(db, user["user_id"])
 
 
 @app.get("/reports", summary="List my saved reports", response_model=list[dict],
@@ -62,6 +73,7 @@ PROFILE_PATTERN = r"^https://(www\.)?linkedin\.com/in/[A-Za-z0-9_%.-]+/?$"
 
 class ProfileSubmission(BaseModel):
     linkedinUser: str = Field(max_length=250, pattern=PROFILE_PATTERN)
+    save_as_mine: bool = Field(default=False, strict=True)
 
 
 @app.post("/analyze", status_code=201)
@@ -80,7 +92,8 @@ async def analyze(
         check_replacement(current, expected_replacement)
     result = await analyze_profile(linkedinUser, db)
     return await run_in_threadpool(save_report, db, user["user_id"], linkedinUser, result,
-                                   expected_replacement=expected_replacement)
+                                   expected_replacement=expected_replacement,
+                                   save_as_mine=submission is not None and submission.save_as_mine)
 
 
 @app.put("/update-report/{report_id}")

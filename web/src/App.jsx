@@ -1,6 +1,6 @@
 import {createRoot} from "react-dom/client";
 import {useEffect,useState} from "react";
-import {APP, SAMPLE, sample, request, newest} from "./data.js";
+import {APP, SAMPLE, sample, request, loadView} from "./data.js";
 import {Header, Dialog, Feedback, Skeleton, SignIn, Underline} from "./Shared.jsx";
 import Dashboard from "./Dashboard.jsx";
 import Report from "./Report.jsx";
@@ -35,7 +35,7 @@ function Landing({message, preview=false}) {
         <li>Read the numbered edits in order of priority. Start with the first one.</li>
         <li>Choose a section to read the reasoning behind its score. Missing information is marked “Not evaluated”.</li>
       </ol> : <ol className="list-decimal pl-5 space-y-3">
-        <li>Sign in to save your reports. Paste your LinkedIn profile link or one you have permission to review.</li>
+        <li>Choose <strong>Review my profile</strong> on your dashboard. Select a previous link or enter yours once. Future reviews use your saved link.</li>
         <li>Apify retrieves public profile details and up to three original posts. OpenAI reviews the available text, headshot and cover photo. Signing in does not unlock private content.</li>
         <li>Start with the numbered edits, then open each section for details. Only scored sections count toward the overall score.</li>
       </ol>}
@@ -45,6 +45,8 @@ function Landing({message, preview=false}) {
 }
 
 const path=location.pathname;
+const demo=path===SAMPLE;
+const preview=document.documentElement.hasAttribute("data-preview");
 const id=path.startsWith(APP+"/report/") ? path.split("/").pop() : null;
 const authError=new URLSearchParams(location.search).get("error");
 const messages={
@@ -63,39 +65,60 @@ function App() {
     const signal=controller.signal;
     async function load() {
       setView({loading:true});
-      let account;
       try {
-        account=await request("/",{signal});
-        if (id && !/^[a-f\d-]{36}$/i.test(id)) throw new Error("Invalid report link.");
-        const data=await request(id?"/report/"+id:"/reports",{signal});
-        if (!signal.aborted) setView(id ? {account,item:data} : {account,items:newest(data)});
+        const data=await loadView({demo,id,signal});
+        if (!signal.aborted) setView(data);
       } catch(error) {
         if (signal.aborted) return;
         if(error.status===401) {
           if(id) location.replace(APP+"?error=expired");
           else setView({signedOut:true});
-        } else setView({account,error:error.status===404?"This report was removed or replaced.": "We couldn’t load this page. Check your connection and try again."});
+        } else setView({error:error.status===404?"This report was removed or replaced.": "We couldn’t load this page. Check your connection and try again."});
       }
     }
     load();
     return ()=>controller.abort();
   },[version]);
 
+  // Another tab may have signed in, switched accounts or signed out.
+  useEffect(()=>{
+    if (view.loading) return;
+    const controller=new AbortController();
+    const check=async()=>{
+      if (document.hidden) return;
+      try {
+        const account=await request("/",{signal:controller.signal});
+        if (controller.signal.aborted) return;
+        if (demo) setView({account});
+        else if (account.user_id!==view.account?.user_id) location.reload();
+      } catch (error) {
+        if (!controller.signal.aborted && error.status===401 && !view.signedOut) {
+          if (demo) setView({signedOut:true});
+          else location.replace(APP+"?error=expired");
+        }
+      }
+    };
+    document.addEventListener("visibilitychange",check);
+    return ()=>{controller.abort();document.removeEventListener("visibilitychange",check);};
+  },[view]);
+
+  if (demo) return <>
+    <Header demo signedOut={view.signedOut} account={view.account} onLogout={actions.logout} busy={actions.busy}/>
+    {actions.status}
+    <Report item={sample} demo/>
+  </>;
   if (view.signedOut) return <Landing message={Object.hasOwn(messages,authError) ? messages[authError] : ""}/>;
   return <>
     <Header account={view.account} onLogout={actions.logout} busy={actions.busy}/>
     {view.loading ? <Skeleton message={id?"Loading your report…":"Opening First Read…"}/> :
       view.error ? <main><Feedback message={view.error} retry={retry}/>{id && <a className="link" href={APP}>Back to my reports</a>}</main> :
-      id ? <Report item={view.item} actions={actions}/> : <Dashboard user={view.account} items={view.items} actions={actions}/>}
+      id ? <Report item={view.item} actions={actions}/> : <Dashboard key={view.myUrl} user={view.account} items={view.items} myUrl={view.myUrl} actions={actions}/>}
     {actions.dialog}
   </>;
 }
 
-// The sample loads from a fixture and never requests account details or reports.
-const demo=path===SAMPLE;
-const preview=document.documentElement.hasAttribute("data-preview");
 document.title=(demo?"Sample report":id?"Profile review":"LinkedIn profile review")+" | First Read";
-window.addEventListener("pageshow",event=>{if(event.persisted && !demo) location.reload();});
+window.addEventListener("pageshow",event=>{if(event.persisted && !preview) location.reload();});
 createRoot(document.getElementById("root")).render(<div className="page">
-  {demo ? <><Header demo preview={preview}/><Report item={sample} demo/></> : preview ? <Landing preview/> : <App/>}
+  {!preview ? <App/> : demo ? <><Header demo/><Report item={sample} demo/></> : <Landing preview/>}
 </div>);

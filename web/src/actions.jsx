@@ -32,12 +32,17 @@ export function useActions(reload) {
     }
   }
   const describe=item=>profileLabel(item.profile_url)+" from "+dateLabel(item.created_at,true);
-  function analyze(url,items) {
+  function analyze(url,items,saveAsMine=false) {
     const oldest=items.length>=3 ? items.at(-1) : null;
-    const start=()=>run("Analyzing profile… This can take a few minutes.", "/analyze","POST",{"Expected-Replacement":oldest?.id??"none"},{linkedinUser:url});
+    const start=()=>run("Analyzing profile… This can take a few minutes.", "/analyze","POST",{"Expected-Replacement":oldest?.id??"none"},{linkedinUser:url,save_as_mine:saveAsMine});
     if (!oldest) return start();
     setConfirm({title:"Replace the oldest report?",action:"Replace and analyze",
       text:"All three spaces are full. When the new review succeeds it will replace "+describe(oldest)+". This cannot be undone.",accept:start});
+  }
+  function forgetLink() {
+    setConfirm({title:"Remove your saved link?",action:"Remove link",
+      text:"Your reports will stay in your account. You can choose a profile again at any time.",
+      accept:()=>run("Removing link…","/profile-link","DELETE")});
   }
   function remove(item) {
     setConfirm({title:item?"Delete this report?":"Delete all reports?",danger:true,
@@ -55,5 +60,5 @@ export function useActions(reload) {
     message={error.status ? error.message : "We lost the connection. Check your saved reports before trying again."}>
     <a className="link inline-block mt-2" href={APP}>Reload my reports</a>
   </Feedback> : null;
-  return {analyze,remove,refresh,busy,status,dialog,logout:()=>run("Signing out…","/auth/logout","POST")};
+  return {analyze,forgetLink,remove,refresh,busy,status,dialog,logout:()=>run("Signing out…","/auth/logout","POST")};
 }
