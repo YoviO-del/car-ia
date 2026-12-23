@@ -67,6 +67,8 @@ For a manual launch, set the cookie policy in your environment and run `python -
 
 The Vercel entrypoint is `hosting:app`. Production uses LinkedIn sign-in and Neon PostgreSQL. Preview deployments and installations without the live flag expose only the sample. Local development uses `main:app`.
 
+During a Vercel build, [publish_assets.py](publish_assets.py) copies the compiled files from `web/static` to `public/first-read` for CDN delivery. HTML and API responses stay dynamic. The sign-in page skips the anonymous dashboard request, and the AI client loads only when a review needs it.
+
 For live reviews, configure the following in the production environment only.
 
 1. Use a hosted MySQL connection in `MY_SQL_URL` or a PostgreSQL connection in `DATABASE_URL`. Use TLS. Keep only the selected variable set. Initialize the hosted database with `python -m database` from a trusted environment using that connection. This creates `profile_information` and `review_usage`. No local reports are copied.
@@ -115,6 +117,14 @@ FastAPI serves the [web app](webapp.py) and [interactive API docs](http://127.0.
 | POST | `/auth/logout` | Clear the session. |
 
 Missing sessions return `401`. An unknown report or one owned by another account returns `404`. The HTML sign-in callback returns to `/app`.
+
+### Troubleshooting sign-in
+
+Start from the [production app](https://first-read-three.vercel.app/app). Complete the LinkedIn prompt in the same browser. After a cancellation or expired link, use the sign-in button again to start a fresh attempt. When the browser does not return the session, open the site in a regular browser tab and check its site cookie permission. A configuration warning calls for checking the registered callback and the app's OpenID Connect product.
+
+Local and hosted installs pin the same Authlib release. Let Authlib retain the complete authorization state in the encrypted production session, including the flow marker and redirect URI. Filtering this record down to the redirect URI causes valid callbacks to fail. Run the sign-in tests before upgrading Authlib.
+
+The server records the failed stage and an allowlisted reason or exception type. Keep authorization codes, callback URLs with query parameters, session cookies and tokens out of support messages. A rejected sign-in never triggers a paid analysis.
 
 Both analysis and refresh reserve a place in a shared daily counter before calling providers. After 10 attempts the service returns `429` until midnight UTC. Failed calls count. A review can incur charges for the profile lookup, the post lookup and AI processing of text and images. The limit counts review attempts, so the dollar cost varies.
 

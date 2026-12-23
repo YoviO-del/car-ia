@@ -1,12 +1,10 @@
 import logging
 import os
-from time import time
 from urllib.parse import urlsplit
 
-from authlib.integrations.base_client.errors import MismatchingStateError
-from authlib.integrations.httpx_client import AsyncOAuth2Client
+from authlib.integrations.base_client.errors import MismatchingStateError, OAuthError
+from authlib.oauth2.client import OAuth2Client
 from authlib.integrations.starlette_client import OAuth, StarletteOAuth2App
-from authlib.integrations.starlette_client.integration import StarletteIntegration
 from starlette.responses import HTMLResponse, RedirectResponse
 from fastapi import APIRouter, Depends, HTTPException, Request
 from starlette.concurrency import run_in_threadpool
@@ -25,50 +23,28 @@ class LinkedInOAuth(StarletteOAuth2App):
 
     async def create_authorization_url(self, redirect_uri=None, **kwargs):
         metadata = await self.load_server_metadata()
-        async with AsyncOAuth2Client(
-            self.client_id,
-            redirect_uri=redirect_uri,
-            scope="openid profile",
-        ) as client:
-            url, state = client.create_authorization_url(
-                metadata["authorization_endpoint"], **kwargs
-            )
-        # Authlib binds these to the signed session and checks state on callback.
-        return {"url": url, "state": state}
-
-
-class LinkedInSessions(StarletteIntegration):
-    """Keep three pending attempts in the signed cookie, including the newest."""
-
-    async def set_state_data(self, session, state, data):
-        prefix = f"_state_{self.name}_"
-        now = time()
-        pending = sorted(
-            ((key, entry) for key, entry in session.items()
-             if key.startswith(prefix) and entry.get("exp", 0) > now),
-            key=lambda pair: pair[1]["exp"],
+        # Building a redirect needs no outbound connection or HTTP client.
+        client = OAuth2Client(session=None, client_id=self.client_id,
+                              redirect_uri=redirect_uri, scope="openid profile")
+        url, state = client.create_authorization_url(
+            metadata["authorization_endpoint"], enable_extended_login="true", **kwargs
         )
-        # Authlib replaces prior attempts. Keep only the small callback fields.
-        await super().set_state_data(session, state, {
-            "redirect_uri": data["redirect_uri"]
-        })
-        session.update(pending[-2:])
-
-    async def get_state_data(self, session, state):
-        entry = session.get(f"_state_{self.name}_{state}", {})
-        if entry.get("exp", 0) <= time():
-            return None
-        return await super().get_state_data(session, state)
+        # Authlib binds these to the signed session and checks state on callback.
+        return {"url": url.replace("+", "%20"), "state": state}
 
 
+# Authlib 1.10 keeps multiple pending attempts and checks their expiry and
+# flow. Keep the complete framework state, including its "authorize" marker.
 oauth = OAuth()
-oauth.framework_integration_cls = LinkedInSessions
 linkedin = oauth.register(
     name="linkedin",
     client_cls=LinkedInOAuth,
     client_id=os.getenv("LINKEDIN_CLIENT_ID"),
     client_secret=os.getenv("LINKEDIN_CLIENT_SECRET"),
-    server_metadata_url="https://www.linkedin.com/oauth/.well-known/openid-configuration",
+    # LinkedIn's published OpenID endpoints. Avoid discovery on each cold start.
+    authorization_endpoint="https://www.linkedin.com/oauth/v2/authorization",
+    token_endpoint="https://www.linkedin.com/oauth/v2/accessToken",
+    userinfo_endpoint="https://api.linkedin.com/v2/userinfo",
     client_kwargs={
         "token_endpoint_auth_method": "client_secret_post",
     },
@@ -103,6 +79,12 @@ async def login(request: Request):
     callback = os.getenv("CARIA_CALLBACK_URL") or str(request.url_for("auth_callback"))
     target = urlsplit(callback)
     if (target.scheme, target.netloc) != (request.url.scheme, request.url.netloc):
+        # Visitors may arrive through a Vercel deployment alias. Start the
+        # session on the registered origin so the callback gets its own cookie.
+        if (os.getenv("VERCEL_ENV") == "production" and target.scheme == "https"
+                and target.path == "/auth/callback/linkedin" and target.hostname
+                and not target.username and not target.query and not target.fragment):
+            return RedirectResponse(f"https://{target.netloc}/auth/login/linkedin", 303)
         raise HTTPException(400, "Start login on the same origin as the configured callback.")
     return await linkedin.authorize_redirect(request, callback)
 
@@ -119,10 +101,51 @@ def save_login(db, uid, name):
         return row.profile_name
 
 
+# Only fixed codes may reach logs and the browser. Never forward raw callback
+# parameters, LinkedIn's error descriptions, access tokens or member details.
+ISSUES = {
+    "user_cancelled_login": "cancelled",
+    "user_cancelled_authorize": "consent",
+    "access_denied": "consent",
+    "unauthorized_scope_error": "setup",
+    "invalid_scope": "setup",
+    "invalid_client": "setup",
+    "invalid_client_id": "setup",
+    "invalid_redirect_uri": "setup",
+    "redirect_uri_mismatch": "setup",
+    "unauthorized_client": "setup",
+    "invalid_grant": "restart",
+    "invalid_request": "restart",
+    "login_required": "provider",
+    "interaction_required": "provider",
+    "temporarily_unavailable": "unavailable",
+    "server_error": "unavailable",
+    "too_many_requests": "unavailable",
+}
+
+
+def login_failure(request, issue, detail):
+    request.state.login_issue = issue
+    return HTTPException(401, detail)
+
+
 @router.get("/callback/linkedin", include_in_schema=False)
 async def auth_callback(request: Request, db=Depends(get_db)):
+    stage = "authorization" if request.query_params.get("error") else "exchange"
     try:
+        # Authlib raises on a provider rejection before its normal state check.
+        # Consume only this browser's matching attempt, even on cancellation.
+        if stage == "authorization":
+            state = request.query_params.get("state")
+            attempt = await linkedin.framework.get_state_data(request.session, state) if state else None
+            if not attempt or attempt.get("flow") != "authorize":
+                raise MismatchingStateError()
+            await linkedin.framework.clear_state_data(request.session, state)
+            raise OAuthError(error=request.query_params["error"])
+        if request.query_params.get("state") and not request.query_params.get("code"):
+            raise MismatchingStateError()
         token = await linkedin.authorize_access_token(request)
+        stage = "userinfo"
         # Only the provider's authenticated UserInfo response supplies identity.
         info = await linkedin.userinfo(token=token)
         uid = info["sub"]
@@ -130,25 +153,32 @@ async def auth_callback(request: Request, db=Depends(get_db)):
         if not isinstance(uid, str) or not 1 <= len(uid) <= 36 or uid.strip() != uid:
             raise ValueError("Invalid subject")
     except MismatchingStateError:
-        logger.warning("LinkedIn state mismatch: cookie=%s pending=%s state_present=%s",
-                       "caria" in request.cookies,
-                       any(k.startswith("_state_linkedin_") for k in request.session),
-                       bool(request.query_params.get("state")))
-        raise HTTPException(
-            401, "Sign-in session expired or missing. Start again from /auth/start in the same browser."
-        ) from None
+        # A provider error can itself lack a usable state. Never exchange a
+        # code, consume an unrelated attempt, or trust that error as identity.
+        returned = request.query_params.get("state", "")
+        error = request.query_params.get("error")
+        has_code = bool(request.query_params.get("code"))
+        cookie = "caria" in request.cookies
+        pending = any(k.startswith("_state_linkedin_") for k in request.session)
+        shape = "present" if f"_state_linkedin_{returned}" in request.session else "unmatched"
+        reason = "code" if has_code else "incomplete"
+        if error:
+            reason = error if error in ISSUES else "unknown_error"
+        logger.warning("LinkedIn sign-in stage=unmatched reason=%s state=%s cookie=%s pending=%s",
+                       reason, shape, cookie, pending)
+        issue = "restart"
+        if error:
+            issue = "provider"
+        elif not cookie and has_code and returned:
+            issue = "session"
+        raise login_failure(request, issue,
+                            "Start a new sign-in in the same browser.") from None
     except Exception as error:
-        reason = getattr(error, "error", None)
-        if reason not in ("invalid_client", "invalid_grant", "invalid_scope", "access_denied", "invalid_request"):
-            reason = type(error).__name__
-        logger.warning("LinkedIn callback failed (%s)", reason)
-        if reason == "invalid_client":
-            detail = "LinkedIn rejected client authentication during the token exchange."
-        elif reason == "invalid_grant":
-            detail = "LinkedIn rejected the authorization code. Start a fresh sign-in."
-        else:
-            detail = "LinkedIn sign-in failed. Check the server log for the error type."
-        raise HTTPException(401, detail) from None
+        reason = error.error if isinstance(error, OAuthError) and isinstance(error.error, str) else None
+        safe_reason = reason if reason in ISSUES else type(error).__name__
+        logger.warning("LinkedIn sign-in stage=%s reason=%s", stage, safe_reason)
+        raise login_failure(request, ISSUES.get(reason, "provider"),
+                            "LinkedIn sign-in did not complete.") from None
 
     name = await run_in_threadpool(save_login, db, uid, name)
     request.session.clear()

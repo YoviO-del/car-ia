@@ -1,4 +1,4 @@
-import {useRef, useEffect} from "react";
+import {useRef, useEffect, useState} from "react";
 import {APP, SAMPLE, SIGN_IN} from "./data.js";
 
 export function Underline({children}) {
@@ -10,9 +10,20 @@ export function Underline({children}) {
 }
 
 export function SignIn({large=false}) {
-  return <a href={SIGN_IN} className={large ? "primary w-full gap-3 text-xl sm:text-2xl min-h-15 sm:w-fit px-7":"primary px-3 text-base sm:px-5 sm:text-xl"}>
+  const [opening,setOpening]=useState(false);
+  useEffect(()=>{
+    if (!opening) return;
+    const timer=setTimeout(()=>setOpening(false),10000);
+    return ()=>clearTimeout(timer);
+  },[opening]);
+  function start(e) {
+    if(e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.button!==0) return;
+    if(opening) e.preventDefault();
+    else setOpening(true);
+  }
+  return <a href={SIGN_IN} onClick={start} aria-disabled={opening} aria-live="polite" className={large ? "primary w-full gap-3 text-xl sm:text-2xl min-h-15 sm:w-fit px-7":"primary px-3 text-base sm:px-5 sm:text-xl"}>
     {large && <span aria-hidden="true" className="rounded-[2px] bg-white text-blue font-extrabold text-2xl leading-7 size-7">in</span>}
-    <span>Sign in<span className={large?"":"max-sm:sr-only"}> with LinkedIn</span></span>
+    {opening ? <span>Opening LinkedIn…</span> : <span>Sign in<span className={large?"":"max-sm:sr-only"}> with LinkedIn</span></span>}
   </a>;
 }
 

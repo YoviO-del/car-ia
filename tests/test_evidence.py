@@ -61,7 +61,7 @@ class EvidenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(seen), 2 + len(images))
         return row
 
-    @patch("AIAnalysis.langchainapplication.ChatOpenAI")
+    @patch("AIAnalysis.langchainapplication.review_model")
     async def test_images_and_text_reach_the_correct_sections(self, model):
         call = fake_model(model)
         row = await self.retrieve(
@@ -81,7 +81,7 @@ class EvidenceTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("data:image", json.dumps(report))
         self.assertNotIn(POST["content"], json.dumps(report))
 
-    @patch("AIAnalysis.langchainapplication.ChatOpenAI")
+    @patch("AIAnalysis.langchainapplication.review_model")
     async def test_expired_links_redirects_and_post_outage_do_not_cost_points(self, model):
         call = fake_model(model)
         row = await self.retrieve(

@@ -5,7 +5,7 @@ import re
 from datetime import date
 
 from fastapi import HTTPException
-from langchain_openai import ChatOpenAI
+from starlette.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
 
@@ -214,6 +214,12 @@ def build_report(result: Analysis, available: set[str]) -> dict:
     return report
 
 
+def review_model():
+    # Keep the heavy SDK and its client initialization off the login path.
+    from langchain_openai import ChatOpenAI
+    return ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), timeout=90, max_retries=0)
+
+
 async def analyzer(profile: dict) -> dict:
     data = profile_data(profile)
     pictures = profile.get("_review_images") or {}
@@ -228,7 +234,7 @@ async def analyzer(profile: dict) -> dict:
         return build_report(Analysis(sections=Sections(**empty), priority_improvements=[]), available)
     if not os.getenv("OPENAI_API_KEY"):
         raise HTTPException(503, "OpenAI is not configured")
-    model = ChatOpenAI(model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"), timeout=90, max_retries=0)
+    model = await run_in_threadpool(review_model)
     # Encode backticks inside strings as JSON escapes so profile text cannot close the fence.
     payload = json.dumps(data, ensure_ascii=False).replace("\x60", "\\u0060")
     instructions = (RUBRIC + "\nReview date " + date.today().isoformat()

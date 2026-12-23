@@ -44,7 +44,7 @@ class FirstReadTests(unittest.TestCase):
 
     def test_browser_signin_error_is_recoverable(self):
         result = self.client.get("/auth/callback/linkedin?state=wrong",headers=HTML,follow_redirects=False)
-        self.assertEqual(result.headers["location"],"/app?error=signin")
+        self.assertEqual(result.headers["location"],"/app?error=restart")
 
     def test_cross_site_write(self):
         self.assertEqual(self.client.delete("/reports",headers={"sec-fetch-site":"cross-site"}).status_code,403)

@@ -10,7 +10,10 @@ function Landing({message, preview=false}) {
   const [help,setHelp]=useState(false);
   return <>
     <Header landing onHelp={()=>setHelp(true)}/>
-    {message && <Feedback message={message}/>}
+    {message && <Feedback message={message}>
+      {["provider","cancelled","consent","signin","restart"].includes(authError) &&
+        <a className="link inline-block mt-2" href="https://www.linkedin.com/login" rel="noopener noreferrer" target="_blank">Open LinkedIn in a new tab</a>}
+    </Feedback>}
     <main className="grid md:grid-cols-[49%_51%] items-center flex-1 py-7 sm:py-9 gap-y-6">
       <div className="relative z-10">
         <p className="label mb-5 lg:mb-8">LinkedIn profile review</p>
@@ -49,18 +52,27 @@ const demo=path===SAMPLE;
 const preview=document.documentElement.hasAttribute("data-preview");
 const id=path.startsWith(APP+"/report/") ? path.split("/").pop() : null;
 const authError=new URLSearchParams(location.search).get("error");
+const guest=!demo && !id && document.documentElement.hasAttribute("data-guest");
 const messages={
-  setup:"LinkedIn sign-in isn’t configured. You can still open the sample report.",
-  signin:"Sign-in didn’t finish. Allow cookies and try again in this browser.",
+  setup:"First Read needs a LinkedIn configuration update. You can still open the sample report.",
+  signin:"Sign-in didn’t finish. Sign in on LinkedIn first, then try again here.",
+  cancelled:"LinkedIn sign-in was cancelled. You can sign in on LinkedIn first, then try again here.",
+  consent:"LinkedIn didn’t grant profile access. To continue, sign in again and approve the access request.",
+  provider:"LinkedIn couldn’t complete sign-in. Open LinkedIn and sign in there. Then return to this tab and select Sign in with LinkedIn.",
+  unavailable:"LinkedIn is temporarily unavailable. Try again in a few minutes.",
+  restart:"We couldn’t verify that sign-in. Sign in on LinkedIn first, then start a new attempt here.",
+  session:"Your browser didn’t return the sign-in session. Open First Read in your regular browser, allow site cookies and try again in the same tab.",
   expired:"Your session ended. Sign in to see your reports."
 };
+if (authError) history.replaceState(history.state,"",location.pathname);
 
 function App() {
-  const [view,setView]=useState({loading:true});
+  const [view,setView]=useState(guest ? {signedOut:true} : {loading:true});
   const [version,setVersion]=useState(0);
   const retry=()=>setVersion(v=>v+1);
   const actions=useActions(retry);
   useEffect(()=>{
+    if (guest && version===0) return;
     const controller=new AbortController();
     const signal=controller.signal;
     async function load() {

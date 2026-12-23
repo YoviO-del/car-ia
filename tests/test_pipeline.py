@@ -27,7 +27,7 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(error.exception.status_code, 404)
 
     @patch.dict(os.environ, OPENAI_API_KEY="test")
-    @patch("AIAnalysis.langchainapplication.ChatOpenAI")
+    @patch("AIAnalysis.langchainapplication.review_model")
     async def test_scoring(self, model):
         sections = {k: {"score": 8, "reasoning": "Good"} for k in Sections.model_fields}
         output = Analysis(sections=sections, priority_improvements=["Add metrics"])
@@ -45,7 +45,7 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotEqual(result["sections"][key]["reasoning"], "Good")
 
     @patch.dict(os.environ, OPENAI_API_KEY="test")
-    @patch("AIAnalysis.langchainapplication.ChatOpenAI")
+    @patch("AIAnalysis.langchainapplication.review_model")
     async def test_student_rubric_and_fenced_profile(self, model):
         sections = {k: {"score": 10, "reasoning": "Evidence"} for k in Sections.model_fields}
         mock = AsyncMock(return_value=Analysis(sections=sections,
@@ -88,7 +88,7 @@ class PipelineTests(unittest.IsolatedAsyncioTestCase):
                               {"about", "education", "connections", "posts"})
         self.assertEqual(report["overall_score"], 83)
 
-    @patch("AIAnalysis.langchainapplication.ChatOpenAI")
+    @patch("AIAnalysis.langchainapplication.review_model")
     async def test_context_alone_has_no_score_and_skips_the_model(self, model):
         report = await analyzer({"headline":"First-year student", "experience":[], "posts":[]})
         model.assert_not_called()
